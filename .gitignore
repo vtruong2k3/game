@@ -1,0 +1,36 @@
+# IDEs
+*.iml
+.idea/
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings
+.vscode/
+
+# macOS
+.DS_Store
+
+# Android & Gradle
+.gradle
+/local.properties
+local.properties
+/build
+app/build/
+/captures
+.externalNativeBuild
+.cxx
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Node.js & NestJS (Server)
+node_modules/
+dist/
+build/
+.env
+npm-debug.log
+yarn-error.log
+pnpm-debug.log*
