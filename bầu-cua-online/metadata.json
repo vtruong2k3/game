@@ -1,0 +1,6 @@
+{
+  "name": "Bầu Cua Online",
+  "description": "Authentic Vietnamese traditional Bầu Cua board game featuring high fidelity casino layout, Room select, history logging, betting engine, daily quests, shop, and local SQLite persistence.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

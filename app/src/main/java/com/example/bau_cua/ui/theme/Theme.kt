@@ -1,58 +1,75 @@
 package com.example.bau_cua.ui.theme
 
 import android.app.Activity
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+private val CasinoColorScheme = darkColorScheme(
+    primary          = GoldPrimary,
+    onPrimary        = CasinoDeepNavy,
+    primaryContainer = GoldDark,
+    onPrimaryContainer = TextPrimary,
+    secondary        = EmeraldGreen,
+    onSecondary      = CasinoDeepNavy,
+    secondaryContainer = EmeraldDark.copy(alpha = 0.3f),
+    onSecondaryContainer = EmeraldLight,
+    tertiary         = CrimsonRed,
+    onTertiary       = TextPrimary,
+    tertiaryContainer = CrimsonDark.copy(alpha = 0.3f),
+    onTertiaryContainer = CrimsonLight,
+    background       = CasinoDeepNavy,
+    onBackground     = TextPrimary,
+    surface          = Surface3,
+    onSurface        = TextPrimary,
+    surfaceVariant   = Surface2,
+    onSurfaceVariant = TextSecondary,
+    outline          = CasinoCardBorder,
+    outlineVariant   = CasinoCardBorder.copy(alpha = 0.5f),
+    error            = CrimsonRed,
+    onError          = TextPrimary,
+    errorContainer   = CrimsonDark.copy(alpha = 0.2f),
+    onErrorContainer = CrimsonLight,
+    scrim            = Color.Black.copy(alpha = 0.6f)
 )
 
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+private val CasinoShapes = Shapes(
+    extraSmall = ShapeXSmall,
+    small      = ShapeSmall,
+    medium     = ShapeMedium,
+    large      = ShapeLarge,
+    extraLarge = ShapeXLarge
 )
 
 @Composable
 fun BauCuaTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as Activity).window
+            // Full edge-to-edge: draw behind status bar & navigation bar
+            window.statusBarColor = Color.Transparent.toArgb()
+            window.navigationBarColor = Color.Transparent.toArgb()
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = false
+                isAppearanceLightNavigationBars = false
+            }
         }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
     }
 
     MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
+        colorScheme = CasinoColorScheme,
+        typography  = Typography,
+        shapes      = CasinoShapes,
+        content     = content
     )
 }

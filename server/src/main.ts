@@ -22,6 +22,9 @@ async function bootstrap() {
   // Consistent error envelope { statusCode, error, message, fields? }.
   app.useGlobalFilters(new AllExceptionsFilter());
 
+  // Flush DB connections on SIGTERM/SIGINT (PrismaService.onModuleDestroy).
+  app.enableShutdownHooks();
+
   // Swagger docs at /docs (Requirement 23.3).
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Bầu Cua Online API')
@@ -32,7 +35,8 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup('docs', app, document);
 
-  const port = config.get<number>('PORT') ?? 3000;
-  await app.listen(port);
+  const port = config.get<number>('PORT') ?? 8000;
+  app.enableCors(); // Optional but good for cross-origin requests
+  await app.listen(port, '0.0.0.0');
 }
 void bootstrap();

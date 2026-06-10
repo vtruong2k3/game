@@ -1,0 +1,309 @@
+// schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+
+enum UserRole {
+  PLAYER
+  ADMIN
+}
+
+enum TransactionType {
+  INITIAL_GRANT
+  BET_DEBIT
+  PAYOUT_CREDIT
+  BET_REFUND
+  DAILY_REWARD
+  ADMIN_ADJUSTMENT
+  DEPOSIT
+  MISSION_REWARD
+}
+
+enum ReferenceType {
+  REGISTRATION
+  BET
+  ROUND
+  DAILY_REWARD
+  ADMIN
+  DEPOSIT_ORDER
+  MISSION
+}
+
+enum RoomType {
+  NORMAL
+  HIGH_ROLLER
+}
+
+enum RoomStatus {
+  ACTIVE
+  MAINTENANCE
+  DISABLED
+}
+
+enum RoundState {
+  WAITING
+  BETTING
+  LOCKED
+  ROLLING
+  RESULT
+  CANCELLED
+}
+
+enum GateType {
+  BAU
+  CUA
+  TOM
+  CA
+  GA
+  NAI
+}
+
+enum BetStatus {
+  PENDING
+  WON
+  LOST
+  REFUNDED
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  username     String    @unique
+  passwordHash String
+  avatarUrl    String?
+  role         UserRole  @default(PLAYER)
+  isBanned     Boolean   @default(false)
+  bannedAt     DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  wallet        Wallet?
+  bets          Bet[]
+  transactions  WalletTransaction[]
+  refreshTokens RefreshToken[]
+  histories     GameHistory[]
+  chatMessages  ChatMessage[]
+  dailyRewards  DailyReward[]
+  userMissions  UserMission[]
+  depositOrders DepositOrder[]
+
+  @@index([role])
+  @@index([isBanned])
+}
+
+model Wallet {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  balance   Int      @default(10000)
+  version   Int      @default(0) // optimistic locking
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model WalletTransaction {
+  id            String          @id @default(uuid())
+  userId        String
+  type          TransactionType
+  amount        Int // signed: debits negative, credits positive
+  balanceBefore Int
+  balanceAfter  Int
+  referenceType ReferenceType
+  referenceId   String? // bet id / round id / daily reward id
+  description   String?
+  createdAt     DateTime        @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([referenceType, referenceId])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model GameRoom {
+  id        String     @id @default(uuid())
+  name      String
+  type      RoomType
+  minBet    Int
+  maxBet    Int
+  status    RoomStatus @default(ACTIVE)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  rounds GameRound[]
+
+  @@index([status])
+}
+
+model GameRound {
+  id              String     @id @default(uuid())
+  roomId          String
+  state           RoundState @default(WAITING)
+  dice1           GateType?
+  dice2           GateType?
+  dice3           GateType?
+  startedAt       DateTime   @default(now())
+  lockedAt        DateTime?
+  rolledAt        DateTime?
+  endedAt         DateTime?
+  cancelledReason String?
+
+  room      GameRoom      @relation(fields: [roomId], references: [id])
+  bets      Bet[]
+  histories GameHistory[]
+
+  @@index([roomId, state])
+  @@index([roomId, startedAt])
+}
+
+model Bet {
+  id        String    @id @default(uuid())
+  userId    String
+  roundId   String
+  gate      GateType
+  amount    Int
+  status    BetStatus @default(PENDING)
+  payout    Int       @default(0) // total credited on win (stake refund + winnings)
+  profit    Int       @default(0) // net for this bet
+  createdAt DateTime  @default(now())
+  settledAt DateTime?
+
+  user  User      @relation(fields: [userId], references: [id])
+  round GameRound @relation(fields: [roundId], references: [id])
+
+  @@index([roundId])
+  @@index([userId, createdAt])
+}
+
+model GameHistory {
+  id          String     @id @default(uuid())
+  userId      String
+  roundId     String
+  roomId      String
+  diceResult  GateType[] // [dice1, dice2, dice3]
+  totalBet    Int
+  totalPayout Int
+  netResult   Int // totalPayout - totalBet
+  createdAt   DateTime   @default(now())
+
+  user  User      @relation(fields: [userId], references: [id])
+  round GameRound @relation(fields: [roundId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([userId, netResult])
+}
+
+model ChatMessage {
+  id        String   @id @default(uuid())
+  roomId    String
+  userId    String
+  username  String
+  content   String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([roomId, createdAt])
+}
+
+model DailyReward {
+  id         String   @id @default(uuid())
+  userId     String
+  rewardDate DateTime @db.Date // calendar day claimed
+  amount     Int
+  streakDay  Int      @default(1)
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, rewardDate])
+  @@index([userId])
+}
+
+enum MissionType {
+  DAILY
+  LIFETIME
+}
+
+model MissionTemplate {
+  id           String      @id @default(uuid())
+  code         String      @unique // LOGIN, PLAY_GAMES, TOTAL_BET
+  title        String
+  description  String
+  type         MissionType @default(LIFETIME)
+  rewardAmount Int
+  targetValue  Int         // Target progress amount
+  isActive     Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  userMissions UserMission[]
+}
+
+enum MissionStatus {
+  IN_PROGRESS
+  COMPLETED
+  CLAIMED
+}
+
+model UserMission {
+  id           String        @id @default(uuid())
+  userId       String
+  templateId   String
+  dateKey      String        @default("LIFETIME") // "YYYY-MM-DD" for daily, "LIFETIME" for lifetime
+  currentValue Int           @default(0)
+  status       MissionStatus @default(IN_PROGRESS)
+  completedAt  DateTime?
+  claimedAt    DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  template     MissionTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, templateId, dateKey])
+  @@index([userId, status])
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  CANCELLED
+  FAILED
+}
+
+model DepositOrder {
+  id             String      @id @default(uuid())
+  userId         String
+  orderCode      Int         @unique // PayOS requires integer orderCode max 53 bit
+  amount         Int         // VND
+  coinAmount     Int         // Coins granted
+  status         OrderStatus @default(PENDING)
+  checkoutUrl    String?
+  payosPaymentId String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+}
